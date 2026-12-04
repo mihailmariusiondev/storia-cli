@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storia-cli"
+version = "0.2.0"
+license = "MIT"
+license-files = ["LICENSE"]
+description = "Read public Romanian real estate listings from Storia.ro."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+storia = "storia_cli.cli:main"
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "pytest-socket==0.8.1"]
+
+[tool.setuptools.package-data]
+storia_cli = ["*.json"]
+
+[tool.pytest.ini_options]
+addopts = "--disable-socket"
+testpaths = ["tests"]

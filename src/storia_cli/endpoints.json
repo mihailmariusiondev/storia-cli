@@ -1,0 +1,29 @@
+[
+  {
+    "method": "GET",
+    "host": "www.storia.ro",
+    "path": "/robots.txt",
+    "auth": "none",
+    "request_fields": [],
+    "response_fields": ["User-agent", "Allow", "Disallow"],
+    "evidence": "Standard robots.txt syntax. The live host returned HTTP 403 during verification."
+  },
+  {
+    "method": "GET",
+    "host": "www.storia.ro",
+    "path": "/ro/rezultate/{transaction}/{estate}/{county}[/{city}]",
+    "auth": "none",
+    "request_fields": ["transaction", "estate", "county", "city", "page"],
+    "response_fields": ["data.searchAds.items", "data.searchAds.pagination.currentPage", "data.searchAds.pagination.totalPages", "data.searchAds.pagination.totalItems", "canonicalURL", "buildId"],
+    "evidence": "Captured public search HTML, __NEXT_DATA__, route /ro/rezultate/[[...searchingCriteria]], build xgJXz45Pga3rMajUM0NWT. Current paging remains unverified."
+  },
+  {
+    "method": "GET",
+    "host": "www.storia.ro",
+    "path": "/ro/oferta/{slug}",
+    "auth": "none",
+    "request_fields": ["slug"],
+    "response_fields": ["ad.id", "ad.attributes", "ad.characteristics", "ad.location", "ad.images", "ad.description", "ad.createdAt", "ad.modifiedAt", "ad.pushedUpAt", "unifiedAd.price", "unifiedAd.lifecycle", "buildId"],
+    "evidence": "Two captured public listing HTML pages, __NEXT_DATA__, route /ro/oferta/[id], same build ID. Fixture values are synthetic."
+  }
+]

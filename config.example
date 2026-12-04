@@ -1,0 +1,4 @@
+# Copy to ${XDG_CONFIG_HOME:-~/.config}/storia/config.
+# Environment variables override the values below.
+STORIA_MAX_AGE=300
+STORIA_TIMEOUT=20

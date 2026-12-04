@@ -1,0 +1,72 @@
+{
+  "search": {
+    "buildId": "xgJXz45Pga3rMajUM0NWT",
+    "page": "/ro/rezultate/[[...searchingCriteria]]",
+    "props": {
+      "pageProps": {
+        "canonicalURL": "/ro/rezultate/vanzare/apartament/brasov/brasov",
+        "data": {
+          "searchAds": {
+            "__typename": "FoundAds",
+            "pagination": {"itemsPerPage": 36, "currentPage": 1, "totalPages": 1, "totalItems": 2},
+            "items": [
+              {
+                "id": 11000001, "slug": "sample-apartment-IDTest1",
+                "title": "Synthetic apartment", "estate": "FLAT", "transaction": "SELL",
+                "totalPrice": {"value": 96000, "currency": "EUR"},
+                "pricePerSquareMeter": {"value": 1600, "currency": "EUR"},
+                "areaInSquareMeters": 60, "roomsNumber": "THREE", "floorNumber": "GROUND",
+                "dateCreated": "2025-01-01T12:00:00Z", "createdAtFirst": "2025-01-01T12:00:00Z",
+                "isPrivateOwner": true, "extendedAdvertiserType": "private_person",
+                "location": {"address": {"street": {"name": "Example Street", "number": null}}}
+              },
+              {
+                "id": 11000002, "slug": "second-apartment-IDTest2", "title": "Synthetic agency listing",
+                "totalPrice": {"value": 125000, "currency": "EUR"},
+                "areaInSquareMeters": 68, "roomsNumber": "THREE", "floorNumber": "THIRD",
+                "isPrivateOwner": false, "extendedAdvertiserType": "business",
+                "agency": {"name": "Example Agency"}, "location": {}
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "detail": {
+    "buildId": "xgJXz45Pga3rMajUM0NWT",
+    "page": "/ro/oferta/[id]",
+    "props": {
+      "pageProps": {
+        "ad": {
+          "id": 11000001, "slug": "sample-apartment-IDTest1", "title": "Synthetic apartment",
+          "description": "<p>A fabricated test description.</p>",
+          "attributes": {
+            "m": "60", "build_year": "1990", "building_floors_num": "4", "floor_no": "ground",
+            "rooms_num": "3", "extended_seller_type": "private_person"
+          },
+          "characteristics": [
+            {"key": "price", "value": "96000", "currency": "EUR", "localizedValue": "96 000 €"},
+            {"key": "price_per_m", "value": "1600", "currency": "EUR", "localizedValue": "1600 €/m²"},
+            {"key": "m", "value": "60", "currency": "", "localizedValue": "60 m²"}
+          ],
+          "location": {
+            "address": {"street": {"name": "Example Street", "number": null}, "district": "Example District"},
+            "coordinates": {"latitude": 45.0, "longitude": 25.0},
+            "mapDetails": {"radius": 150}
+          },
+          "images": [{"url": "https://example.invalid/photo.jpg", "isFloorPlan": false}],
+          "adCategory": {"id": 101, "name": "FLAT", "type": "SELL"},
+          "price": {"type": "VISIBLE"}, "advertiserType": "private",
+          "createdAt": "2025-01-01T12:00:00Z",
+          "modifiedAt": "2025-01-06T12:00:00Z",
+          "pushedUpAt": null
+        },
+        "unifiedAd": {
+          "price": {"__typename": "SalePrice", "salePrice": {"value": 96000, "currency": "EUR"}, "onRequest": false},
+          "lifecycle": {"createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-01-06T12:00:00Z"}
+        }
+      }
+    }
+  }
+}

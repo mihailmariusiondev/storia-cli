@@ -1,0 +1,523 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Training corpus: 1 search pages / 2 cards and 32 listings.",
+  "$defs": {
+    "search": {
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "searchAds"
+          ],
+          "properties": {
+            "searchAds": {
+              "type": "object",
+              "required": [
+                "items",
+                "pagination"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "slug",
+                      "title"
+                    ],
+                    "properties": {
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]*$"
+                          }
+                        ]
+                      },
+                      "slug": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "title": {
+                        "type": [
+                          "string"
+                        ]
+                      },
+                      "totalPrice": {
+                        "type": [
+                          "object",
+                          "number",
+                          "string"
+                        ],
+                        "properties": {
+                          "value": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "currency": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "rentPrice": {
+                        "type": [
+                          "object",
+                          "number",
+                          "string"
+                        ],
+                        "properties": {
+                          "value": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "currency": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "pricePerSquareMeter": {
+                        "type": [
+                          "object",
+                          "number",
+                          "string"
+                        ],
+                        "properties": {
+                          "value": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "currency": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "hidePrice": {
+                        "type": "boolean"
+                      },
+                      "isPrivateOwner": {
+                        "type": "boolean"
+                      },
+                      "location": {
+                        "type": "object",
+                        "properties": {
+                          "address": {
+                            "type": "object",
+                            "properties": {
+                              "street": {
+                                "type": "object"
+                              }
+                            }
+                          },
+                          "reverseGeocoding": {
+                            "type": "object",
+                            "properties": {
+                              "locations": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "locationLevel": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "coordinates": {
+                            "type": "object"
+                          },
+                          "mapDetails": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "images": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "agency": {
+                        "type": "object"
+                      },
+                      "areaInSquareMeters": {
+                        "type": [
+                          "number",
+                          "string"
+                        ]
+                      },
+                      "terrainAreaInSquareMeters": {
+                        "type": [
+                          "number",
+                          "string"
+                        ]
+                      },
+                      "roomsNumber": {
+                        "type": [
+                          "number",
+                          "string"
+                        ]
+                      },
+                      "floorNumber": {
+                        "type": [
+                          "number",
+                          "string"
+                        ]
+                      },
+                      "extendedAdvertiserType": {
+                        "type": "string"
+                      },
+                      "estate": {
+                        "type": "string"
+                      },
+                      "transaction": {
+                        "type": "string"
+                      },
+                      "createdAtFirst": {
+                        "type": "string"
+                      },
+                      "dateCreated": {
+                        "type": "string"
+                      },
+                      "pushedUpAt": {
+                        "type": "string"
+                      },
+                      "shortDescription": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "pagination": {
+                  "type": "object",
+                  "required": [
+                    "currentPage",
+                    "totalPages",
+                    "totalItems"
+                  ],
+                  "properties": {
+                    "currentPage": {
+                      "type": [
+                        "integer"
+                      ],
+                      "minimum": 1
+                    },
+                    "totalPages": {
+                      "type": [
+                        "integer"
+                      ],
+                      "minimum": 0
+                    },
+                    "totalItems": {
+                      "type": [
+                        "integer"
+                      ],
+                      "minimum": 0
+                    },
+                    "itemsPerPage": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "canonicalURL": {
+          "type": "string"
+        }
+      }
+    },
+    "detail": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "ad": {
+          "type": "object",
+          "required": [
+            "id",
+            "slug",
+            "title",
+            "characteristics",
+            "images"
+          ],
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                }
+              ]
+            },
+            "slug": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "title": {
+              "type": [
+                "string"
+              ]
+            },
+            "characteristics": {
+              "type": [
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "images": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "isFloorPlan": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "extended_seller_type": {
+                  "type": "string"
+                }
+              }
+            },
+            "location": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "street": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "reverseGeocoding": {
+                  "type": "object",
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "locationLevel": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "coordinates": {
+                  "type": "object"
+                },
+                "mapDetails": {
+                  "type": "object"
+                }
+              }
+            },
+            "agency": {
+              "type": "object"
+            },
+            "price": {
+              "type": "object"
+            },
+            "adCategory": {
+              "type": "object",
+              "required": [],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "modifiedAt": {
+              "type": "string"
+            },
+            "pushedUpAt": {
+              "type": "string"
+            },
+            "advertiserType": {
+              "type": "string"
+            },
+            "builtArea": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "viewCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "viewsCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            }
+          }
+        },
+        "unifiedAd": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "extended_seller_type": {
+                  "type": "string"
+                }
+              }
+            },
+            "location": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "street": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "reverseGeocoding": {
+                  "type": "object",
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "locationLevel": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "coordinates": {
+                  "type": "object"
+                },
+                "mapDetails": {
+                  "type": "object"
+                }
+              }
+            },
+            "price": {
+              "type": "object",
+              "properties": {
+                "salePrice": {
+                  "type": [
+                    "object",
+                    "number",
+                    "string"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "rentPrice": {
+                  "type": [
+                    "object",
+                    "number",
+                    "string"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "onRequest": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "lifecycle": {
+              "type": "object",
+              "required": [],
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
