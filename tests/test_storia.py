@@ -523,3 +523,14 @@ def test_details_mismatch_stops_instead_of_merging_another_listing(http, capsys)
     routes[DETAIL] = (200, html(page))
     result = envelope(capsys, "search", *QUERY, "--details", "--limit", "1", "--json", code=4)
     assert result["error"]["code"] == "listing_mismatch" and "items" not in (result["data"] or {})
+
+
+def test_repeated_ad_id_in_one_search_is_returned_once(http, capsys):
+    """Incident (09/12 sweep): Storia repeated an id inside one result set."""
+    routes, _ = http
+    page = document("search")
+    items = props(page)["data"]["searchAds"]["items"]
+    items.append(dict(items[0]))
+    routes[SEARCH] = (200, html(page))
+    ids = [row["id"] for row in envelope(capsys, "search", *QUERY, "--json")["data"]["items"]]
+    assert len(ids) == len(set(ids)) and ids.count(str(items[0]["id"])) == 1
