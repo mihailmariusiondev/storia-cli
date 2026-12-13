@@ -475,3 +475,51 @@ def test_required_drift_checks_nonempty_slug_and_numeric_id(http, capsys):
         result = envelope(capsys, "detail", DETAIL, "--fresh", "--json", code=4)
         assert result["error"]["code"] == "drift" and f"pageProps.ad.{key}" in result["error"]["message"]
         ad[key] = before
+
+
+# Chaos matrix: corrupt state, unrecognised pages, server-error backoff.
+@pytest.mark.parametrize("name", ["clock.json"])
+@pytest.mark.parametrize("garbage", ["", "{not json", '"x"', "[]"])
+def test_corrupt_clock_file_never_ends_ok(http, capsys, tmp_path, name, garbage):
+    _, calls = http
+    path = tmp_path / "STATE" / "storia"
+    path.mkdir(parents=True)
+    (path / name).write_text(garbage)
+    assert main(["search", *QUERY, "--json"]) != 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is False and result["error"]["code"]
+
+
+@pytest.mark.parametrize("body", ["", "<html></html>", "\x00\xff garbage", '{"error":"login"}'])
+@pytest.mark.parametrize("command", [["search", *QUERY], ["detail", DETAIL]])
+def test_200_without_page_data_is_drift_not_ok(http, capsys, body, command):
+    routes, _ = http
+    routes[SEARCH] = routes[DETAIL] = (200, body)
+    result = envelope(capsys, *command, "--json", code=4)
+    assert result["ok"] is False and result["error"]["code"] == "drift"
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+def test_server_error_backs_off_and_refuses_next_read_offline(http, capsys, monkeypatch, status):
+    routes, calls = http
+    now = [100000.0]
+    monkeypatch.setattr(transport.time, "time", lambda: now[0])
+    routes[DETAIL] = (status, "", {"Retry-After": "30"})
+    result = envelope(capsys, "detail", DETAIL, "--json", code=4)
+    assert result["error"]["retryable"] is True
+    envelope(capsys, "detail", DETAIL, "--json", code=4)
+    assert calls == ["/robots.txt", DETAIL]
+    routes[DETAIL] = (200, html(document("detail")))
+    now[0] += 30
+    assert envelope(capsys, "detail", DETAIL, "--json")["ok"] is True
+    assert calls == ["/robots.txt", DETAIL, DETAIL]
+
+
+def test_details_mismatch_stops_instead_of_merging_another_listing(http, capsys):
+    routes, _ = http
+    page = document("detail")
+    props(page)["ad"]["id"] = 99
+    routes[SEARCH] = (200, html(document("search")))
+    routes[DETAIL] = (200, html(page))
+    result = envelope(capsys, "search", *QUERY, "--details", "--limit", "1", "--json", code=4)
+    assert result["error"]["code"] == "listing_mismatch" and "items" not in (result["data"] or {})
