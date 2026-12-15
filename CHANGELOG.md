@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New public reads from the site's own route table (`docs/COVERAGE.md` maps every page): `agencies`, `developers`, `agency`, `developer` and `project`. `detail` on a development link now says to run `project`.
 - Generate the command inventory from CLI help and add an example configuration.
 - Treat oversized optional numeric strings as unavailable.
 

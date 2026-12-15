@@ -104,6 +104,11 @@ def parser():
         "snapshot": "record a complete search in local SQLite",
         "diff": "compare the last two snapshots of the same search",
         "history": "read local observations for a listing ID",
+        "agencies": "list real-estate agencies, 20 per page, optionally for one county or town",
+        "developers": "list property developers, 20 per page, optionally for one county or town",
+        "agency": "an agency's profile and one page of its listings (slug from `storia agencies`)",
+        "developer": "a developer's profile and one page of its listings and projects (slug from `storia developers`)",
+        "project": "a new-build development (ansamblu) by slug or URL",
         "raw": "show public fields from the original response payload by path or URL",
         "doctor": "report local setup and optionally check robots.txt",
         "drift": "validate bundled fixture shapes offline or check a single live page",
@@ -151,6 +156,18 @@ def parser():
         commands[command].add_argument("--format", choices=("jsonl", "csv"), help="export rows in CSV or JSON Lines (omit --json)")
     for command in ("search", "diff", "history"):
         commands[command].add_argument("--fields", type=fields, metavar="A,B", help="keep only these keys of each row (for example id,title,price)")
+    for command in ("agencies", "developers"):
+        commands[command].add_argument("--county", help="county (judet) name or slug")
+        commands[command].add_argument("--city", help="town name or slug inside --county")
+    for command in ("agency", "developer"):
+        commands[command].add_argument("company", help="company slug or URL ending in -ID and digits")
+    for command in ("agencies", "developers", "agency", "developer"):
+        commands[command].add_argument("--page", "--cursor", type=positive, default=1, help="page number; next_cursor is the next one")
+        commands[command].add_argument("--limit", "--amount", "--count", "--max", type=positive, help="keep only this many rows of the page")
+        commands[command].add_argument("--fields", type=fields, metavar="A,B", help="keep only these keys of each row (for example id,name)")
+        commands[command].add_argument("--fresh", action="store_true", help="bypass the page cache")
+    commands["project"].add_argument("slug", help="development slug or URL, for example mrm-estate-IDJw14")
+    commands["project"].add_argument("--fresh", action="store_true", help="bypass the page cache")
     commands["detail"].add_argument("listing", help="full /ro/oferta/ URL or listing slug")
     commands["history"].add_argument("listing_id", help="numeric ID returned by search or detail")
     commands["raw"].add_argument("path", help="public /ro/rezultate/ or /ro/oferta/ path or URL")
@@ -301,6 +318,19 @@ def run(client, args, progress, warnings):
         site.check_shape(kind, props, name, warnings)
         return "ok", {"source_url": response["source_url"], "retrieved_utc": utc(response["time"]),
                       "build_id": build_id, "payload": payload}
+    if name in ("agencies", "developers"):
+        data = site.fetch_companies(client, {"agencies": "agency", "developers": "developer"}[name], args.county, args.city, args.page, name, warnings)
+        if data and args.limit:
+            data["items"] = data["items"][:args.limit]
+        return ("ok" if data and data["items"] else "empty" if data else "not_found"), data
+    if name in ("agency", "developer"):
+        data = site.fetch_company(client, name, args.company, args.page, name, warnings)
+        if data and args.limit:
+            data["items"] = data["items"][:args.limit]
+        return ("ok" if data else "not_found"), data
+    if name == "project":
+        row = site.fetch_project(client, args.slug, name, warnings)
+        return ("ok" if row else "not_found"), row
     if name == "detail":
         row = site.fetch_detail(client, site.detail_path(args.listing), name, warnings)
         return ("ok" if row else "not_found"), row

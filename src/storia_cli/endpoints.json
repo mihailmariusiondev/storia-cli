@@ -5,7 +5,11 @@
     "path": "/robots.txt",
     "auth": "none",
     "request_fields": [],
-    "response_fields": ["User-agent", "Allow", "Disallow"],
+    "response_fields": [
+      "User-agent",
+      "Allow",
+      "Disallow"
+    ],
     "evidence": "Standard robots.txt syntax. The live host returned HTTP 403 during verification."
   },
   {
@@ -13,8 +17,21 @@
     "host": "www.storia.ro",
     "path": "/ro/rezultate/{transaction}/{estate}/{county}[/{city}]",
     "auth": "none",
-    "request_fields": ["transaction", "estate", "county", "city", "page"],
-    "response_fields": ["data.searchAds.items", "data.searchAds.pagination.currentPage", "data.searchAds.pagination.totalPages", "data.searchAds.pagination.totalItems", "canonicalURL", "buildId"],
+    "request_fields": [
+      "transaction",
+      "estate",
+      "county",
+      "city",
+      "page"
+    ],
+    "response_fields": [
+      "data.searchAds.items",
+      "data.searchAds.pagination.currentPage",
+      "data.searchAds.pagination.totalPages",
+      "data.searchAds.pagination.totalItems",
+      "canonicalURL",
+      "buildId"
+    ],
     "evidence": "Captured public search HTML, __NEXT_DATA__, route /ro/rezultate/[[...searchingCriteria]], build xgJXz45Pga3rMajUM0NWT. Current paging remains unverified."
   },
   {
@@ -22,8 +39,80 @@
     "host": "www.storia.ro",
     "path": "/ro/oferta/{slug}",
     "auth": "none",
-    "request_fields": ["slug"],
-    "response_fields": ["ad.id", "ad.attributes", "ad.characteristics", "ad.location", "ad.images", "ad.description", "ad.createdAt", "ad.modifiedAt", "ad.pushedUpAt", "unifiedAd.price", "unifiedAd.lifecycle", "buildId"],
+    "request_fields": [
+      "slug"
+    ],
+    "response_fields": [
+      "ad.id",
+      "ad.attributes",
+      "ad.characteristics",
+      "ad.location",
+      "ad.images",
+      "ad.description",
+      "ad.createdAt",
+      "ad.modifiedAt",
+      "ad.pushedUpAt",
+      "unifiedAd.price",
+      "unifiedAd.lifecycle",
+      "buildId"
+    ],
     "evidence": "Two captured public listing HTML pages, __NEXT_DATA__, route /ro/oferta/[id], same build ID. Fixture values are synthetic."
+  },
+  {
+    "method": "GET",
+    "host": "www.storia.ro",
+    "path": "/ro/companii/{agentii|dezvoltatori}/lista[/{county}[/{city}]]",
+    "auth": "none",
+    "request_fields": [
+      "county",
+      "city",
+      "page"
+    ],
+    "response_fields": [
+      "companies.total",
+      "companies.companies[].id",
+      "companies.companies[].name",
+      "companies.companies[].attributes.slug",
+      "companies.companies[].statistics",
+      "companies.pagination.hasNext"
+    ],
+    "evidence": "Public page read live 2026-12-15, __NEXT_DATA__ pageProps; route from the site's _buildManifest.js"
+  },
+  {
+    "method": "GET",
+    "host": "www.storia.ro",
+    "path": "/ro/companii/{agentii|dezvoltatori}/{slug}",
+    "auth": "none",
+    "request_fields": [
+      "slug",
+      "page"
+    ],
+    "response_fields": [
+      "owner.id",
+      "owner.account",
+      "ownerStatistics",
+      "searchAds.items",
+      "searchAds.pagination"
+    ],
+    "evidence": "Public page read live 2026-12-15, __NEXT_DATA__ pageProps; route from the site's _buildManifest.js"
+  },
+  {
+    "method": "GET",
+    "host": "www.storia.ro",
+    "path": "/ro/ansamblu/{slug}",
+    "auth": "none",
+    "request_fields": [
+      "slug"
+    ],
+    "response_fields": [
+      "ad.id",
+      "ad.title",
+      "ad.attributes",
+      "ad.images",
+      "unifiedAd.description",
+      "unifiedAd.location",
+      "contactDetails.name"
+    ],
+    "evidence": "Public page read live 2026-12-15, __NEXT_DATA__ pageProps; route from the site's _buildManifest.js; /ro/oferta/{slug} redirects here for a development"
   }
 ]

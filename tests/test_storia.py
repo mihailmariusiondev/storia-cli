@@ -91,7 +91,8 @@ def test_socket_guard():
 
 def test_every_help(capsys):
     subcommands = next(action for action in parser()._actions if action.dest == "command")
-    assert set(subcommands.choices) == {"search", "detail", "snapshot", "diff", "history", "raw", "doctor", "drift", "selftest"}
+    assert set(subcommands.choices) == {"search", "detail", "snapshot", "diff", "history", "raw", "doctor", "drift", "selftest",
+                                         "agencies", "developers", "agency", "developer", "project"}
     for name in subcommands.choices:
         with pytest.raises(SystemExit) as exit_info:
             main([name, "--help"])
@@ -538,3 +539,51 @@ def test_repeated_ad_id_in_one_search_is_returned_once(http, capsys):
     routes[SEARCH] = (200, html(page))
     ids = [row["id"] for row in envelope(capsys, "search", *QUERY, "--json")["data"]["items"]]
     assert len(ids) == len(set(ids)) and ids.count(str(items[0]["id"])) == 1
+
+
+COMPANY = {"id": "c1", "type": "AGENCY", "name": "Example Estates", "photo": "https://img.example/1", "createdAt": "2024-01-01T00:00:00Z",
+           "location": {"address": "Main St 1", "postalCode": "000000", "fullName": "Town, County"}, "contacts": {"phone": "+40000000000"},
+           "attributes": {"slug": "example-estates-ID100"},
+           "statistics": {"adsSell": {"activeAdsCount": 7, "minPrice": 1, "maxPrice": 9}, "adsRent": {"activeAdsCount": 0}}}
+
+
+def page_of(**pageprops):
+    return html({"props": {"pageProps": pageprops}, "buildId": "b"})
+
+
+def test_company_lists_and_profiles(http, capsys):
+    routes, calls = http
+    routes["/ro/companii/agentii/lista/cluj/cluj--napoca"] = (200, page_of(companies={"total": 41, "companies": [COMPANY], "pagination": {"hasNext": True}}))
+    result = envelope(capsys, "agencies", "--county", "Cluj", "--city", "Cluj-Napoca", "--json")
+    data = result["data"]
+    assert data["items"][0] == {**data["items"][0], "name": "Example Estates", "slug": "example-estates-ID100", "phone": "+40000000000",
+                                "url": "https://www.storia.ro/ro/companii/agentii/example-estates-ID100", "sale_ads": 7, "place": "Town, County"}
+    assert (data["site_total"], data["next_cursor"], data["truncated"]) == (41, 2, True)
+    routes["/ro/companii/dezvoltatori/lista?page=2"] = (200, page_of(companies={"total": 1, "companies": [], "pagination": {"hasNext": False}}))
+    assert envelope(capsys, "developers", "--page", "2", "--json")["outcome"] == "empty"
+    ad = {**props(document("search"))["data"]["searchAds"]["items"][0]}
+    routes["/ro/companii/agentii/example-estates-ID100"] = (200, page_of(
+        owner={"id": "100", "account": {"type": "AGENCY", "name": "Example Estates", "description": "About us", "location": {"fullName": "Town, County"},
+                                         "contacts": {"website": "https://example.invalid"}, "attributes": {"slug": "example-estates-ID100"}}},
+        ownerStatistics={"sellAds": 7, "rentAds": 0, "createdAt": "2024-01-01"},
+        searchAds={"items": [ad], "pagination": {"currentPage": 1, "totalPages": 2, "totalItems": 7}}))
+    data = envelope(capsys, "agency", "https://www.storia.ro/ro/companii/agentii/example-estates-ID100", "--json")["data"]
+    assert data["company"]["description"] == "About us" and data["company"]["website"] == "https://example.invalid"
+    assert data["items"][0]["id"] == str(ad["id"]) and (data["site_total"], data["next_cursor"]) == (7, 2)
+    bad = envelope(capsys, "agency", "not a slug", "--json", code=2)
+    assert bad["error"]["code"] == "invalid_company"
+    routes["/ro/companii/agentii/lista/cluj"] = (200, page_of(nothing=1))
+    assert envelope(capsys, "agencies", "--county", "Cluj", "--json", code=4)["error"]["code"] == "drift"
+    assert envelope(capsys, "agencies", "--city", "Cluj", "--json", code=2)["error"]["code"] == "county_required"
+
+
+def test_project_page_and_the_detail_hint(http, capsys):
+    routes, _ = http
+    routes["/ro/ansamblu/sample-project-IDabc"] = (200, page_of(
+        id="abc", ad={"id": 5, "title": "Sample Project", "attributes": {"floors_num": "7"}, "images": [{"url": "https://img.example/p"}]},
+        unifiedAd={"description": "Nice", "location": {"address": {"city": "Town"}}}, contactDetails={"name": "Dev", "type": "developer", "phones": ["+40"]}))
+    data = envelope(capsys, "project", "sample-project-IDabc", "--json")["data"]
+    assert (data["id"], data["developer"], data["attributes"]) == ("5", "Dev", {"floors_num": "7"}) and "+40" not in json.dumps(data)
+    routes["/ro/oferta/sample-project-IDabc"] = (307, "", {"Location": "/ro/ansamblu/sample-project-IDabc"})
+    error = envelope(capsys, "detail", "sample-project-IDabc", "--json", code=2)["error"]
+    assert error["code"] == "is_project" and "storia project sample-project-IDabc" in error["next_step"]

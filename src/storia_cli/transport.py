@@ -280,11 +280,12 @@ class Site:
 
 def public_path(path):
     return bool(re.fullmatch(
-        r"(?:/_next/data/[A-Za-z0-9_-]+)?/ro/(?:rezultate/[A-Za-z0-9/-]+|oferta/[A-Za-z0-9_-]+)(?:\.json)?",
+        r"(?:/_next/data/[A-Za-z0-9_-]+)?/ro/(?:rezultate/[A-Za-z0-9/-]+|oferta/[A-Za-z0-9_-]+|ansamblu/[A-Za-z0-9_-]+"
+        r"|companii/(?:agentii|dezvoltatori)/(?:lista(?:/[a-z0-9-]+){0,2}|[a-z0-9-]+-ID[0-9]+)/?)(?:\.json)?",
         path,
     ))
 
 
 def public_query(query):
-    page = r"page=[1-9][0-9]{0,7}"
+    page = r"page=[1-9][0-9]{0,7}"  # companies and projects use page only
     return not query or bool(re.fullmatch(rf"by=(?:LATEST|PRICE)&direction=(?:ASC|DESC)(?:&{page})?|{page}", query))

@@ -26,6 +26,12 @@ Use an activated virtual environment if your system manages its Python installat
 | `storia snapshot` | record a complete search in local SQLite | `--help`, `--json`, `--transaction`, `--estate`, `--rooms`, `--floor`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--soft-drift` |
 | `storia diff` | compare the last two snapshots of the same search | `--help`, `--json`, `--transaction`, `--estate`, `--rooms`, `--floor`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--format`, `--fields` |
 | `storia history` | read local observations for a listing ID | `--help`, `--json`, `--format`, `--fields` |
+| `storia agencies` | list real-estate agencies, 20 per page, optionally for one county or town | `--help`, `--json`, `--county`, `--city`, `--page`, `--limit`, `--fields`, `--fresh` |
+| `storia developers` | list property developers, 20 per page, optionally for one county or town | `--help`, `--json`, `--county`, `--city`, `--page`, `--limit`, `--fields`, `--fresh` |
+| `storia agency` | an agency's profile and one page of its listings (slug from `storia agencies`) | `--help`, `--json`, `--page`, `--limit`, `--fields`, `--fresh` |
+| `storia developer` | a developer's profile and one page of its listings and projects (slug from `storia
+developers`) | `--help`, `--json`, `--page`, `--limit`, `--fields`, `--fresh` |
+| `storia project` | a new-build development (ansamblu) by slug or URL | `--help`, `--json`, `--fresh` |
 | `storia raw` | show public fields from the original response payload by path or URL | `--help`, `--json`, `--soft-drift`, `--fresh` |
 | `storia doctor` | report local setup and optionally check robots.txt | `--help`, `--json`, `--live` |
 | `storia drift` | validate bundled fixture shapes offline or check a single live page | `--help`, `--json`, `--soft-drift`, `--fresh`, `--live`, `--url` |

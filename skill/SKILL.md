@@ -1,6 +1,6 @@
 ---
 name: storia-cli
-description: "Use for any Storia.ro task: search Romanian real-estate listings (apartament, casă, teren), read one, export results, compare asking prices. The storia CLI does it with no browser, so never open storia.ro in Chrome for these."
+description: "Use for any Storia.ro task: search Romanian real-estate listings (apartament, casă, teren), read one, export results, compare asking prices, list agencies and developers, read an agency, a developer or a new-build development. The storia CLI does it with no browser, so never open storia.ro in Chrome for these."
 ---
 
 # Storia CLI
@@ -10,7 +10,8 @@ description: "Use for any Storia.ro task: search Romanian real-estate listings (
 3. Storia reads are anonymous. Start with a bounded search and pass returned listing URLs to detail. Use `--all --details` only for a sufficiently narrow search.
 4. Commands use public GET requests. Snapshot records observations in local SQLite. Repeat the same search scope before running diff.
 5. Stop on exit 5 and honor the stated cooldown. The CLI has no login or challenge handling.
-6. Use `storia --help` and each subcommand's `--help` for flags and output.
+6. `agencies` and `developers` list companies (`--county`, `--city`, `--page`); `agency SLUG` and `developer SLUG` give a profile and one page of its listings; `project SLUG` reads a new-build development (`detail` on one says so). `docs/COVERAGE.md` lists every site page and what has no command.
+7. Use `storia --help` and each subcommand's `--help` for flags and output.
 
 ```sh
 storia doctor --json

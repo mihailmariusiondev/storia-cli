@@ -278,6 +278,8 @@ def fetch_detail(site, path, command="detail", warnings=None):
     response = site.get(path)
     if response["status"] in {404, 410}:
         return None
+    if "/ro/ansamblu/" in response["source_url"]:
+        raise Failure(2, "is_project", "This link is a development (ansamblu), not one listing.", "Run `storia project " + path.rsplit("/", 1)[-1] + "`.")
     props, _ = unpack(response["body"], command)
     check_shape("detail", props, command, warnings)
     return detail_row(props, response)
@@ -338,6 +340,107 @@ def fetch_search(site, query, page=1, offset=0, limit=None, progress=None, *, co
                     "next_cursor": f"{page + 1}:0" if page < total else None, "build_id": build_id}
         page += 1
         offset = 0
+
+
+COMPANIES = {"agency": "agentii", "developer": "dezvoltatori"}
+COMPANY_SLUG = re.compile(r"[a-z0-9-]+-ID[0-9]+")
+
+
+def location_slug(value):
+    return slug(value).replace("-", "--")  # Storia writes a hyphen inside a name as a double hyphen: cluj--napoca
+
+
+def company_list_path(kind, county, city, page):
+    parts = ["", "ro", "companii", COMPANIES[kind], "lista"]
+    if county:
+        parts.append(location_slug(county))
+        if city and location_slug(city) != location_slug(county):
+            parts.append(location_slug(city))
+    elif city:
+        raise Failure(2, "county_required", "--city needs --county here: the company lists are addressed county first.")
+    return "/".join(parts) + (f"?page={page}" if page > 1 else "")
+
+
+def company_path(kind, value, page=1):
+    name = urlsplit(value).path.rstrip("/").rsplit("/", 1)[-1]
+    if not COMPANY_SLUG.fullmatch(name):
+        raise Failure(2, "invalid_company", "Pass the company slug or URL from `storia agencies` or `storia developers` (it ends in -ID and digits).")
+    return f"/ro/companii/{COMPANIES[kind]}/{name}" + (f"?page={page}" if page > 1 else "")
+
+
+def company_row(company, kind):
+    stats = company.get("statistics") or {}
+    sell, rent = stats.get("adsSell") or {}, stats.get("adsRent") or {}
+    where = company.get("location") or {}
+    slug_value = (company.get("attributes") or {}).get("slug")
+    return {
+        "id": company["id"], "type": company.get("type"), "name": company.get("name"), "slug": slug_value,
+        "url": f"{ORIGIN}/ro/companii/{COMPANIES[kind]}/{slug_value}" if slug_value else None,
+        "address": where.get("address"), "postal_code": where.get("postalCode"), "place": where.get("fullName"),
+        "phone": (company.get("contacts") or {}).get("phone"), "created_at": company.get("createdAt"),
+        "sale_ads": sell.get("activeAdsCount"), "sale_price_min": sell.get("minPrice"), "sale_price_max": sell.get("maxPrice"),
+        "rent_ads": rent.get("activeAdsCount"), "photo": company.get("photo"),
+    }
+
+
+def fetch_companies(site, kind, county, city, page, command, warnings):
+    path = company_list_path(kind, county, city, page)
+    response = site.get(path)
+    if response["status"] in {404, 410}:
+        return None
+    props, build_id = unpack(response["body"], command)
+    try:
+        block = props["companies"]
+        rows = [company_row(c, kind) for c in block["companies"]]
+        more = bool(block["pagination"]["hasNext"])
+    except (KeyError, TypeError) as exc:
+        raise drift(command, "companies", "has an unexpected shape") from exc
+    return {"items": rows, "site_total": block.get("total"), "page": page, "next_cursor": page + 1 if more else None,
+            "truncated": more, "build_id": build_id, "source_url": response["source_url"], "retrieved_utc": utc(response["time"])}
+
+
+def fetch_company(site, kind, value, page, command, warnings):
+    response = site.get(company_path(kind, value, page))
+    if response["status"] in {404, 410}:
+        return None
+    props, build_id = unpack(response["body"], command)
+    try:
+        owner = props["owner"]
+        account = owner["account"]
+        ads, pagination = props["searchAds"]["items"], props["searchAds"]["pagination"]
+        stats = props.get("ownerStatistics") or {}
+        profile = {**company_row({"id": owner["id"], "type": account.get("type"), "name": account.get("name"),
+                                  "photo": account.get("photo"), "location": account.get("location"),
+                                  "attributes": account.get("attributes")}, kind),
+                   "description": account.get("description"), "website": (account.get("contacts") or {}).get("website"),
+                   "sale_ads": stats.get("sellAds"), "rent_ads": stats.get("rentAds"), "investment_ads": stats.get("investmentAds"),
+                   "cities_with_ads": stats.get("citiesWithAds"), "member_since": stats.get("createdAt")}
+        rows = [search_row(ad, response) for ad in ads]
+    except (KeyError, TypeError) as exc:
+        raise drift(command, "owner", "has an unexpected shape") from exc
+    more = pagination["currentPage"] < pagination["totalPages"]
+    return {"company": profile, "items": rows, "site_total": pagination["totalItems"], "page": page,
+            "total_pages": pagination["totalPages"], "next_cursor": page + 1 if more else None, "truncated": more, "build_id": build_id}
+
+
+def fetch_project(site, value, command, warnings):
+    """A development (ansamblu): the page behind a /ro/oferta/ link that Storia redirects."""
+    name = urlsplit(value).path.rstrip("/").rsplit("/", 1)[-1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise Failure(2, "invalid_project", "Pass a development slug or URL such as mrm-estate-IDJw14.")
+    response = site.get("/ro/ansamblu/" + name)
+    if response["status"] in {404, 410} or urlsplit(response["source_url"]).path.rstrip("/") != "/ro/ansamblu/" + name:
+        return None
+    props, _ = unpack(response["body"], command)
+    try:
+        ad, unified, contact = props["ad"], props.get("unifiedAd") or {}, props.get("contactDetails") or {}
+        return {"id": str(ad["id"]), "title": ad.get("title"), "url": response["source_url"], "attributes": ad.get("attributes"),
+                "description": unified.get("description"), "location": public_fields(unified.get("location") or ad.get("location")),
+                "developer": contact.get("name"), "developer_type": contact.get("type"),
+                "photo_urls": [i["url"] for i in ad.get("images") or [] if i.get("url")],
+                "source_url": response["source_url"], "retrieved_utc": utc(response["time"])}
+    except (KeyError, TypeError) as exc:
+        raise drift(command, "ad", "has an unexpected shape") from exc
 
 
 def raw_payload(kind, props):
