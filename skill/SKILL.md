@@ -1,6 +1,6 @@
 ---
 name: storia-cli
-description: Search public Romanian real estate on Storia.ro, read listing details, export results, and compare local asking-price snapshots with storia.
+description: "Use for any Storia.ro task: search Romanian real-estate listings (apartament, casă, teren), read one, export results, compare asking prices. The storia CLI does it with no browser, so never open storia.ro in Chrome for these."
 ---
 
 # Storia CLI
@@ -19,3 +19,10 @@ storia search --city Brașov --sort newest --json
 storia selftest --json
 storia drift --json
 ```
+
+## Traps
+
+- Pipes: `set -o pipefail` first, or the exit code you see is the pipe's, not the CLI's. Never `| head -c N` on JSON (it cuts the envelope mid-object): use `--json | jq '...'` or the limit flag (`--limit N`).
+- Exit codes: 0 ok or preview, 1 local failure, 2 usage (fix the arguments), 3 not logged in or session expired, 4 upstream failed or response drift (`write_unverified`: a write may have landed, read it back, never resend), 5 blocked or cool-down (stop and report, never loop). Read `ok`, `outcome`, `exit_code` and the `next_step` hint of the JSON envelope, not the message text.
+- Search flags match the sibling CLIs (olx, publi24, imobiliare): `storia search --city Brașov --deal sale --kind land --price-max 50000 --limit 5 --json`; `--transaction`, `--estate`, `--property`, `--category`, `--max-price`, `--amount`, `--all-pages` are accepted aliases, rooms are `--rooms N` or `--rooms-min`/`--rooms-max`. `--fields id,price` trims each row. A wrong flag exits 2 with the corrected command in `error.next_step`.
+- A town finds its county; a village needs `--county`. `storia detail URL_OR_SLUG --json` reads one listing.
