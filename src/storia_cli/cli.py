@@ -140,12 +140,14 @@ def parser():
                                  help=f"inclusive {bound}imum {key}")
         sub.add_argument("--currency", type=str.upper, choices=("EUR", "RON"), help="exact price currency")
         sub.add_argument("--seller", choices=("private", "agency"), help="seller type")
+    for command in ("search", "snapshot"):
+        commands[command].add_argument("--dry-run", action="store_true", help="send nothing; print the estimated and the maximum request count")
     search = commands["search"]
     page_limit = search.add_mutually_exclusive_group()
     page_limit.add_argument("--all", "--all-pages", action="store_true", help="explicitly collect every result (omit for a normal search)")
     page_limit.add_argument("--limit", "--amount", "--count", "--max", type=positive, default=36, help="return at most N matching listings")
     search.add_argument("--cursor", type=cursor, default=(1, 0), help="resume at a returned PAGE:OFFSET")
-    search.add_argument("--details", action="store_true", help="read every returned listing's full detail")
+    search.add_argument("--details", action="store_true", help="read one detail page per returned listing, inside the request budget (20 per run, 200 with --all)")
     search.add_argument("--sort", choices=tuple(site.SORTS), help="Storia's own order: newest, price-asc or price-desc (default: the site's)")
     for command in ("search", "detail", "snapshot", "raw", "drift"):
         commands[command].add_argument("--soft-drift", action="store_true",
@@ -335,6 +337,11 @@ def run(client, args, progress, warnings):
         row = site.fetch_detail(client, site.detail_path(args.listing), name, warnings)
         return ("ok" if row else "not_found"), row
     query = site.search_query(args)
+    if getattr(args, "dry_run", False):
+        every = name == "snapshot" or args.all
+        rows = None if every else args.limit
+        estimate = site.BUDGET_ALL if rows is None else min(site.BUDGET, -(-rows // site.PAGE_ROWS) + (rows if args.details else 0))
+        return "ok", {"dry_run": True, "estimated_requests": estimate, "max_requests": site.BUDGET_ALL if every else site.BUDGET, "items": []}
     if name == "diff":
         data = history.diff(client.database, query)
         return ("ok" if data["items"] else "empty"), data
@@ -343,21 +350,20 @@ def run(client, args, progress, warnings):
         client.database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with client.database.with_suffix(".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            data = site.fetch_search(client, query, progress=progress, command=name, warnings=warnings)
-            snapshot = history.store(client.database, query, data["items"])
-        return "ok", {**snapshot, "pages": data["pages"]}
+            data = site.fetch_search(client, query, progress=progress, command=name, warnings=warnings,
+                                     budget=site.BUDGET_ALL)
+            if data["next_cursor"]:  # a partial snapshot would make diff report the unread rest as removed
+                warnings.append(f"The snapshot needs more than {site.BUDGET_ALL} requests, so it was not saved. Narrow the filters.")
+                snapshot = {"snapshot_id": None}
+            else:
+                snapshot = history.store(client.database, query, data["items"])
+        return "ok", {**snapshot, "pages": data["pages"], "next_cursor": data["next_cursor"],
+                      "truncated": data["next_cursor"] is not None, "max_requests": site.BUDGET_ALL}
     page, offset = args.cursor
-    data = site.fetch_search(client, query, page, offset, None if args.all else args.limit, progress,
-                             command=name, warnings=warnings)
-    if args.details:
-        detailed = []
-        for row in data["items"]:
-            result = site.fetch_detail(client, site.detail_path(row["url"]), name, warnings)
-            if result is not None and row["id"] != result["id"]:
-                raise Failure(4, "listing_mismatch", "Storia returned a different listing for the requested URL.")
-            detailed.append({**row, **(result or {}), "detail_outcome": "ok" if result else "not_found"})
-            progress["detail_pages"] += 1
-        data["items"] = detailed
+    every = args.all
+    budget = site.BUDGET_ALL if every else site.BUDGET
+    data = site.fetch_search(client, query, page, offset, None if every else args.limit, progress, command=name,
+                             warnings=warnings, details=args.details, budget=budget)
     data["truncated"] = data["next_cursor"] is not None
     return ("ok" if data["items"] else "empty"), data
 

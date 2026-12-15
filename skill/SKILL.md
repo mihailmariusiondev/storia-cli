@@ -7,7 +7,7 @@ description: "Use for any Storia.ro task: search Romanian real-estate listings (
 
 1. Check `command -v storia`.
 2. Run `storia doctor --json` for offline configuration, robots and cooldown state.
-3. Storia reads are anonymous. Start with a bounded search and pass returned listing URLs to detail. Use `--all --details` only for a sufficiently narrow search.
+3. Storia reads are anonymous. Start with a bounded search and pass returned listing URLs to detail. A run stops after 20 requests (200 with `--all`, detail pages included) and returns `next_cursor` with `truncated`: repeat with `--cursor`; `--dry-run` prints the estimate. Use `--details` only when the detail fields are needed.
 4. Commands use public GET requests. Snapshot records observations in local SQLite. Repeat the same search scope before running diff.
 5. Stop on exit 5 and honor the stated cooldown. The CLI has no login or challenge handling.
 6. `agencies` and `developers` list companies (`--county`, `--city`, `--page`); `agency SLUG` and `developer SLUG` give a profile and one page of its listings; `project SLUG` reads a new-build development (`detail` on one says so). `docs/COVERAGE.md` lists every site page and what has no command.

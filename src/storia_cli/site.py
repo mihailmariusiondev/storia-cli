@@ -297,9 +297,22 @@ def matches(query, row):
                (("seller", row["seller_type"]), ("currency", row["price"]["currency"])))
 
 
-def fetch_search(site, query, page=1, offset=0, limit=None, progress=None, *, command="search", warnings=None):
-    rows, seen, pages = [], set(), 0
+BUDGET, BUDGET_ALL = 20, 200  # CONTRACT rule 16: network requests per run, then stop with next_cursor
+PAGE_ROWS = 36  # assumed rows per search page (the default --limit; no capture of the page size exists), only for the --dry-run estimate
+
+
+def fetch_search(site, query, page=1, offset=0, limit=None, progress=None, *, command="search", warnings=None,
+                 details=False, budget=BUDGET):
+    rows, seen, pages, start = [], set(), 0, site.requests
+    total = pagination = build_id = None
+
+    def done(cursor):
+        return {"items": rows, "pages": pages, "total_pages": total, "site_total": pagination["totalItems"],
+                "next_cursor": cursor, "max_requests": budget, "build_id": build_id}
+
     while True:
+        if pages and site.requests - start >= budget:
+            return done(f"{page}:{offset}")
         response = site.get(search_path(query, page))
         if response["status"] != 200:
             raise Failure(4, "search_unavailable", f"The requested search returned HTTP {response['status']}.")
@@ -324,6 +337,15 @@ def fetch_search(site, query, page=1, offset=0, limit=None, progress=None, *, co
             if row["id"] in seen or not matches(query, row):
                 continue
             seen.add(row["id"])
+            if details:  # one detail page per row, never to filter: the card decides the match
+                if site.requests - start >= budget:
+                    return done(f"{page}:{index}")
+                result = fetch_detail(site, detail_path(row["url"]), command, warnings)
+                if result is not None and row["id"] != result["id"]:
+                    raise Failure(4, "listing_mismatch", "Storia returned a different listing for the requested URL.")
+                row = {**row, **(result or {}), "detail_outcome": "ok" if result else "not_found"}
+                if progress is not None:
+                    progress["detail_pages"] += 1
             rows.append(row)
             if progress is not None:
                 progress["matched_rows"] = len(rows)
@@ -332,12 +354,9 @@ def fetch_search(site, query, page=1, offset=0, limit=None, progress=None, *, co
                     cursor = f"{page}:{index + 1}"
                 else:
                     cursor = f"{page + 1}:0" if page < total else None
-                return {"items": rows, "pages": pages, "total_pages": total,
-                        "site_total": pagination["totalItems"], "next_cursor": cursor, "build_id": build_id}
-        if page >= total or limit is not None and pages == 5:
-            return {"items": rows, "pages": pages, "total_pages": total,
-                    "site_total": pagination["totalItems"],
-                    "next_cursor": f"{page + 1}:0" if page < total else None, "build_id": build_id}
+                return done(cursor)
+        if page >= total:
+            return done(None)
         page += 1
         offset = 0
 

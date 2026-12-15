@@ -188,7 +188,7 @@ def test_public_search_full_pagination_details_and_filters(http, capsys):
     assert [row["id"] for row in result["items"]] == ["11000001", "11000002"]
     assert (result["pages"], result["requests"], result["next_cursor"]) == (2, 5, None)
     assert result["items"][0]["detail_outcome"] == "ok" and result["items"][1]["detail_outcome"] == "not_found"
-    assert calls == ["/robots.txt", SEARCH, SEARCH + "?page=2", DETAIL, "/ro/oferta/second-apartment-IDTest2"]
+    assert calls == ["/robots.txt", SEARCH, DETAIL, "/ro/oferta/second-apartment-IDTest2", SEARCH + "?page=2"]  # a detail follows its card
     command = ["search", *QUERY, "--seller", "agency", "--floor-min", "2", "--rooms-min", "3",
                "--surface-min", "65", "--price-max", "125000", "--currency", "EUR"]
     assert main(command + ["--format", "csv"]) == 0
@@ -587,3 +587,53 @@ def test_project_page_and_the_detail_hint(http, capsys):
     routes["/ro/oferta/sample-project-IDabc"] = (307, "", {"Location": "/ro/ansamblu/sample-project-IDabc"})
     error = envelope(capsys, "detail", "sample-project-IDabc", "--json", code=2)["error"]
     assert error["code"] == "is_project" and "storia project sample-project-IDabc" in error["next_step"]
+
+
+def serve_pages(routes, pages):
+    """A search of `pages` pages, one distinct ad each, with a detail page for every ad."""
+    for n in range(1, pages + 1):
+        page, detail = document("search"), document("detail")
+        ads = props(page)["data"]["searchAds"]
+        ad = ads["items"][0]
+        slug = f"ad-{n}-IDT{n}"
+        ad.update(id=1000 + n, slug=slug)
+        ads["pagination"].update(currentPage=n, totalPages=pages, totalItems=pages)
+        ads["items"] = [ad]
+        props(detail)["ad"].update(id=1000 + n, slug=slug)
+        routes[SEARCH + (f"?page={n}" if n > 1 else "")] = (200, html(page))
+        routes[f"/ro/oferta/{slug}"] = (200, html(detail))
+
+
+@pytest.mark.parametrize("flags, ceiling", [(["--limit", "1000"], 20), (["--all"], 200)])
+def test_request_budget_stops_with_a_cursor(http, capsys, flags, ceiling):
+    routes, calls = http
+    serve_pages(routes, 300)
+    data = envelope(capsys, "search", *QUERY, *flags, "--json")["data"]
+    assert len(calls) == ceiling and data["requests"] == ceiling  # robots.txt plus ceiling - 1 pages
+    assert data["truncated"] and data["max_requests"] == ceiling and data["pages"] == ceiling - 1
+    assert data["next_cursor"] == f"{ceiling}:0"
+
+
+def test_details_spend_the_same_budget(http, capsys):
+    routes, calls = http
+    serve_pages(routes, 300)
+    data = envelope(capsys, "search", *QUERY, "--limit", "1000", "--details", "--json")["data"]
+    assert len(calls) == 20
+    assert len(data["items"]) == 9 and data["next_cursor"] == "10:0" and data["truncated"]
+
+
+def test_dry_run_sends_nothing(http, capsys):
+    _, calls = http
+    for args, estimate, ceiling in ((["search", "--limit", "10"], 1, 20), (["search", "--limit", "20", "--details"], 20, 20),
+                                    (["search", "--all"], 200, 200), (["snapshot"], 200, 200)):
+        data = envelope(capsys, *args, *QUERY, "--dry-run", "--json")["data"]
+        assert (data["estimated_requests"], data["max_requests"]) == (estimate, ceiling)
+    assert calls == []
+
+
+def test_truncated_snapshot_is_not_saved(http, capsys):
+    routes, calls = http
+    serve_pages(routes, 300)
+    data = envelope(capsys, "snapshot", *QUERY, "--json")["data"]
+    assert len(calls) == 200 and data["truncated"] and data["next_cursor"] and data["snapshot_id"] is None
+    assert envelope(capsys, "diff", *QUERY, "--json")["outcome"] == "empty"

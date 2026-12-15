@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rule 16 request budget: `search` and `snapshot` stop after 20 network requests per run (200 with `--all`, and for `snapshot`), detail pages included, and return `next_cursor` with `truncated`. This replaces the old five-page scan limit of a bounded search. `--details` now reads each row's detail right after its card, inside the budget, so a cut run returns only rows that have their detail. A snapshot cut by the budget is not saved (`snapshot_id` null, a warning). New `--dry-run` on both prints `estimated_requests` and `max_requests` without a request.
+
 - New public reads from the site's own route table (`docs/COVERAGE.md` maps every page): `agencies`, `developers`, `agency`, `developer` and `project`. `detail` on a development link now says to run `project`.
 - Generate the command inventory from CLI help and add an example configuration.
 - Treat oversized optional numeric strings as unavailable.
