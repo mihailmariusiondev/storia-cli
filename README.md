@@ -21,11 +21,11 @@ Use an activated virtual environment if your system manages its Python installat
 | Command | Purpose | Flags |
 | --- | --- | --- |
 | `storia` | Read public Storia.ro listings. | `--help`, `--json` |
-| `storia search` | search public listings | `--help`, `--json`, `--transaction`, `--estate`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--all`, `--limit`, `--cursor`, `--details`, `--sort`, `--soft-drift`, `--fresh`, `--format` |
+| `storia search` | search public listings | `--help`, `--json`, `--transaction`, `--estate`, `--rooms`, `--floor`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--all`, `--limit`, `--cursor`, `--details`, `--sort`, `--soft-drift`, `--fresh`, `--format`, `--fields` |
 | `storia detail` | show a normalized listing by URL or slug | `--help`, `--json`, `--soft-drift`, `--fresh`, `--format` |
-| `storia snapshot` | record a complete search in local SQLite | `--help`, `--json`, `--transaction`, `--estate`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--soft-drift` |
-| `storia diff` | compare the last two snapshots of the same search | `--help`, `--json`, `--transaction`, `--estate`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--format` |
-| `storia history` | read local observations for a listing ID | `--help`, `--json`, `--format` |
+| `storia snapshot` | record a complete search in local SQLite | `--help`, `--json`, `--transaction`, `--estate`, `--rooms`, `--floor`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--soft-drift` |
+| `storia diff` | compare the last two snapshots of the same search | `--help`, `--json`, `--transaction`, `--estate`, `--rooms`, `--floor`, `--county`, `--city`, `--price-min`, `--price-max`, `--surface-min`, `--surface-max`, `--rooms-min`, `--rooms-max`, `--floor-min`, `--floor-max`, `--currency`, `--seller`, `--format`, `--fields` |
+| `storia history` | read local observations for a listing ID | `--help`, `--json`, `--format`, `--fields` |
 | `storia raw` | show public fields from the original response payload by path or URL | `--help`, `--json`, `--soft-drift`, `--fresh` |
 | `storia doctor` | report local setup and optionally check robots.txt | `--help`, `--json`, `--live` |
 | `storia drift` | validate bundled fixture shapes offline or check a single live page | `--help`, `--json`, `--soft-drift`, `--fresh`, `--live`, `--url` |
@@ -91,6 +91,8 @@ Requests share a file lock and wait 10–11 seconds between responses and the ne
 | 5 | Block, challenge, active cooldown, or robots denial |
 
 `--json` can appear before or after the subcommand. The envelope keys are `schema_version` (2), `ok`, `outcome`, `exit_code`, `data`, and `error`. On error, `error` has `code`, `message`, `retryable`, `write_happened` (always false for remote writes), and `next_step`.
+
+A usage error is an envelope too (exit 2): `error.message` names the bad flag or command as typed and `error.next_step` is the corrected command when one is close (`storia search --cit X` suggests `--city`). `--fields id,price` keeps only those keys of each row (search, diff, history); `search` reports `next_cursor` and `truncated`. The search flags are shared with olx, publi24 and imobiliare: `--transaction`/`--deal`, `--estate`/`--kind`/`--property`/`--category` (singular or plural values), `--price-min`/`--min-price` and the other bounds, `--rooms N` and `--floor N` (exact), `--limit`/`--amount`/`--count`, `--all`/`--all-pages`.
 
 ## Source and coverage
 

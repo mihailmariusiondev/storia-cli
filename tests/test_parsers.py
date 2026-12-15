@@ -67,7 +67,7 @@ def test_invalid_flags_are_usage_errors(argv):
     with pytest.raises(Failure) as error:
         parser().parse_args(argv)
     assert error.value.exit_code == 2 and error.value.code == "usage"
-    assert error.value.next_step == "Run storia --help."
+    assert error.value.next_step.startswith(("Run `storia", "Did you mean `storia"))
 
 
 def test_parser_boundaries_and_query_mapping():
@@ -275,3 +275,24 @@ def test_shape_checks_distinguish_empty_search_from_missing_required_data():
     page["data"]["searchAds"]["__typename"] = "NoAds"
     assert site.check_shape("search", page)["sample_present"]
     assert site.check_shape("detail", props(document("detail")))["fields_checked"] > 1
+
+
+def test_usage_hints_name_the_fix():
+    for argv, word, fix in (
+        (["doctr"], "doctr", "Did you mean `storia doctor`?"),
+        (["search", "--cit", "Sibiu"], "--cit", "Did you mean `storia search --city Sibiu`?"),
+        (["search", "--transaction", "sael"], "sael", "Did you mean `storia search --transaction sale`?"),
+        (["search", "--zzz"], "--zzz", "Run `storia search --help`."),
+    ):
+        with pytest.raises(Failure) as error:
+            parser().parse_args(argv)
+        assert word in str(error.value) and error.value.next_step == fix
+
+
+def test_sibling_spellings_are_aliases():
+    parse = parser().parse_args
+    args = parse(["search", "--deal", "rent", "--kind", "houses", "--min-price", "5", "--max-surface", "90", "--rooms", "3", "--floor", "0",
+                  "--amount", "7"])
+    assert (args.transaction, args.estate, args.price_min, args.surface_max, args.limit) == ("rent", "house", 5, 90, 7)
+    assert (args.rooms_min, args.rooms_max, args.floor_min, args.floor_max) == (3, 3, 0, 0)
+    assert parse(["search", "--estate", "lands"]).estate == "land" and parse(["search", "--all-pages"]).all is True

@@ -1,10 +1,12 @@
 """Command-line interface and schema-version 2 envelopes."""
 import argparse
 import csv
+import difflib
 import fcntl
 import json
 import math
 import re
+import shlex
 import sqlite3
 import sys
 import time
@@ -17,12 +19,58 @@ from . import history, site
 from .transport import EXIT, Failure, Site, read_json, utc
 
 
+ARGV = []  # the arguments being parsed: a usage error's hint quotes them with the typo fixed
+
+
+def hint(parser, argv, message):
+    """next_step of an argparse error: the full corrected command when a valid word is close to the bad one, else the --help to run.
+    Same function as cli_session.cli.hint (this CLI does not depend on cli-session). shortcut: reads argparse's private _actions."""
+    sub, path = parser, [parser.prog]
+    for tok in argv:
+        for a in sub._actions:
+            if isinstance(a, argparse._SubParsersAction) and tok in a.choices:
+                sub = a.choices[tok]
+                path.append(tok)
+                break
+    bad = re.match(r"unrecognized arguments: (\S+)", message) or re.search(r"invalid choice: '([^']*)'", message)
+    if bad:
+        word = bad[1].split("=")[0]
+        if word.startswith("-"):
+            pool = [s for a in sub._actions for s in a.option_strings]
+        else:
+            pool = re.sub(r"['\"]", "", (re.search(r"choose from (.*)\)", message) or [None, ""])[1]).split(", ")
+        close = difflib.get_close_matches(word, pool, 1, 0.6)
+        if close:
+            return "Did you mean `%s`?" % shlex.join([parser.prog] + [close[0] + t[len(word):] if t.split("=")[0] == word else t for t in argv])
+    return f"Run `{' '.join(path)} --help`."
+
+
 class Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, allow_abbrev=False, **kwargs)
 
+    def parse_args(self, args=None, namespace=None):
+        ARGV[:] = sys.argv[1:] if args is None else args
+        return super().parse_args(args, namespace)
+
     def error(self, message):
-        raise Failure(2, "usage", message, "Run storia --help.")
+        raise Failure(2, "usage", message, hint(parser(), ARGV, message))
+
+
+class Exact(argparse.Action):
+    """--rooms 3 and --floor 0 (the sibling CLIs' exact filters) set both bounds."""
+
+    def __call__(self, parser, namespace, value, option_string=None):
+        setattr(namespace, self.dest + "_min", value)
+        setattr(namespace, self.dest + "_max", value)
+
+
+def estate_kind(value):
+    return {"apartments": "apartment", "houses": "house", "lands": "land"}.get(value, value)
+
+
+def fields(value):
+    return [f for f in value.split(",") if f]
 
 
 def positive(value):
@@ -46,7 +94,8 @@ def cursor(value):
 
 
 def parser():
-    root = Parser(prog="storia", description="Read public Storia.ro listings.")
+    root = Parser(prog="storia", description="Read public Storia.ro listings.", formatter_class=argparse.RawDescriptionHelpFormatter,
+                  epilog="Exit codes: " + "; ".join(f"{k} {v}" for k, v in EXIT.items()))
     root.add_argument("--json", action="store_true", help="emit the JSON envelope (omit with --format csv or jsonl)")
     subs = root.add_subparsers(dest="command", required=True)
     summaries = {
@@ -73,19 +122,23 @@ def parser():
                          help="emit the JSON envelope (omit with --format csv or jsonl)")
     for command in ("search", "snapshot", "diff"):
         sub = commands[command]
-        sub.add_argument("--transaction", choices=site.TRANSACTIONS, default="sale", help="sale or rent")
-        sub.add_argument("--estate", choices=site.ESTATES, default="apartment", help="property type")
+        sub.add_argument("--transaction", "--deal", choices=site.TRANSACTIONS, default="sale", help="sale or rent")
+        sub.add_argument("--estate", "--kind", "--property", "--category", type=estate_kind, choices=site.ESTATES, default="apartment",
+                         help="property type; the plural spellings (apartments, houses) work too")
+        sub.add_argument("--rooms", action=Exact, type=int, help="exactly this many rooms (sets --rooms-min and --rooms-max)")
+        sub.add_argument("--floor", action=Exact, type=int, help="exactly this floor (sets --floor-min and --floor-max)")
         sub.add_argument("--county", help="county (judet) name or Storia slug; optional with a town --city")
         sub.add_argument("--city", help="city name or Storia slug; a town (municipiu/oras) finds its own county, a village or commune needs --county")
-        for key, kind in (("price", finite), ("surface", finite), ("rooms", int), ("floor", int)):
+        for key, number in (("price", finite), ("surface", finite), ("rooms", int), ("floor", int)):
             for bound in ("min", "max"):
-                sub.add_argument(f"--{key}-{bound}", type=kind, help=f"inclusive {bound}imum {key}")
+                sub.add_argument(f"--{key}-{bound}", *((f"--{bound}-{key}",) if key in ("price", "surface") else ()), type=number,
+                                 help=f"inclusive {bound}imum {key}")
         sub.add_argument("--currency", type=str.upper, choices=("EUR", "RON"), help="exact price currency")
         sub.add_argument("--seller", choices=("private", "agency"), help="seller type")
     search = commands["search"]
     page_limit = search.add_mutually_exclusive_group()
-    page_limit.add_argument("--all", action="store_true", help="explicitly collect every result (omit for a normal search)")
-    page_limit.add_argument("--limit", type=positive, default=36, help="return at most N matching listings")
+    page_limit.add_argument("--all", "--all-pages", action="store_true", help="explicitly collect every result (omit for a normal search)")
+    page_limit.add_argument("--limit", "--amount", "--count", "--max", type=positive, default=36, help="return at most N matching listings")
     search.add_argument("--cursor", type=cursor, default=(1, 0), help="resume at a returned PAGE:OFFSET")
     search.add_argument("--details", action="store_true", help="read every returned listing's full detail")
     search.add_argument("--sort", choices=tuple(site.SORTS), help="Storia's own order: newest, price-asc or price-desc (default: the site's)")
@@ -96,6 +149,8 @@ def parser():
         commands[command].add_argument("--fresh", action="store_true", help="bypass the page cache")
     for command in ("search", "detail", "diff", "history"):
         commands[command].add_argument("--format", choices=("jsonl", "csv"), help="export rows in CSV or JSON Lines (omit --json)")
+    for command in ("search", "diff", "history"):
+        commands[command].add_argument("--fields", type=fields, metavar="A,B", help="keep only these keys of each row (for example id,title,price)")
     commands["detail"].add_argument("listing", help="full /ro/oferta/ URL or listing slug")
     commands["history"].add_argument("listing_id", help="numeric ID returned by search or detail")
     commands["raw"].add_argument("path", help="public /ro/rezultate/ or /ro/oferta/ path or URL")
@@ -273,7 +328,18 @@ def run(client, args, progress, warnings):
             detailed.append({**row, **(result or {}), "detail_outcome": "ok" if result else "not_found"})
             progress["detail_pages"] += 1
         data["items"] = detailed
+    data["truncated"] = data["next_cursor"] is not None
     return ("ok" if data["items"] else "empty"), data
+
+
+def project(rows, wanted):
+    known = {key for row in rows for key in row}
+    for field in wanted:
+        if rows and field not in known:
+            close = difflib.get_close_matches(field, sorted(known), 1, 0.6)
+            raise Failure(2, "usage", f"unknown field {field!r} in --fields", (f"Did you mean {close[0]!r}? " if close else "") +
+                          "The fields of this command's rows: " + ", ".join(sorted(known)) + ".")
+    return [{field: row.get(field) for field in wanted} for row in rows]
 
 
 def emit_rows(rows, export_format):
@@ -311,6 +377,8 @@ def execute(argv):
             raise Failure(2, "usage", "Choose either --json or --format.")
         client = Site(getattr(args, "fresh", False))
         outcome, data = run(client, args, progress, warnings)
+        if getattr(args, "fields", None) and isinstance(data, dict):
+            data["items"] = project(data["items"], args.fields)
         if isinstance(data, dict) and args.command in {"search", "snapshot", "drift", "doctor", "raw"}:
             data.update(requests=client.requests, cache_hits=client.cache_hits)
         envelope = {"schema_version": 2, "ok": True, "outcome": outcome,

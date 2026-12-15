@@ -196,7 +196,11 @@ def test_public_search_full_pagination_details_and_filters(http, capsys):
     assert main(command + ["--format", "jsonl"]) == 0
     assert json.loads(capsys.readouterr().out)["id"] == "11000002"
     result = envelope(capsys, "search", *QUERY, "--limit", "1", "--json")["data"]
-    assert result["next_cursor"] == "1:1"
+    assert result["next_cursor"] == "1:1" and result["truncated"] is True
+    fields = envelope(capsys, "search", *QUERY, "--limit", "1", "--fields", "id,url", "--json")["data"]
+    assert [set(row) for row in fields["items"]] == [{"id", "url"}]
+    bad = envelope(capsys, "search", *QUERY, "--fields", "idd", "--json", code=2)["error"]
+    assert "'idd'" in bad["message"] and "Did you mean 'id'?" in bad["next_step"]
     next_result = envelope(capsys, "search", *QUERY, "--cursor", "1:1", "--limit", "1", "--json")["data"]
     assert [row["id"] for row in next_result["items"]] == ["11000002"]
 
